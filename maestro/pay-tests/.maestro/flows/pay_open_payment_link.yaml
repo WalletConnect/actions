@@ -63,11 +63,22 @@ appId: ${APP_ID}
 - openLink:
     link: ${DEEPLINK_PREFIX + encodeURIComponent(output.gateway_url)}
 
-# iOS asks "Open in “<App>”?" the first time a custom scheme is opened on a
-# simulator (fresh CI simulators always hit it); confirm it when shown.
+# iOS asks "Open in “<App>”?" (iOS 26: “<From>” wants to open “<To>”) the
+# first time a custom scheme is opened on a simulator; confirm it when shown.
+# The alert can appear a moment after openLink returns, so wait for it
+# (optionally) before checking: a `when: visible` evaluated right away misses
+# it, and an unanswered system alert survives clearState/stopApp and blocks
+# every later flow on that simulator.
 - runFlow:
     when:
       platform: iOS
-      visible: "Open in .*"
     commands:
-      - tapOn: "Open"
+      - extendedWaitUntil:
+          visible: ".*wants to open.*|Open in .*"
+          timeout: 5000
+          optional: true
+      - runFlow:
+          when:
+            visible: ".*wants to open.*|Open in .*"
+          commands:
+            - tapOn: "Open"
