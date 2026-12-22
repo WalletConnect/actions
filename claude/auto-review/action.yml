@@ -43,6 +43,14 @@ inputs:
 runs:
   using: "composite"
   steps:
+    # Must stay first: every later step reads text from the pull request.
+    - name: Check who started the review
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ALLOWED_BOTS: ${{ inputs.allowed_bots }}
+      run: node "${{ github.action_path }}/scripts/check-trigger-allowed.js"
+
     - name: Determine if breaking changes agent should spawn
       id: breaking
       shell: bash

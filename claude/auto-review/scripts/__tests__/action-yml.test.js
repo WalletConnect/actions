@@ -43,6 +43,14 @@ describe('action.yml', () => {
     expect(delimiters.length).toBe(4);
   });
 
+  it('should check who started the review before any other step', () => {
+    const steps = actionYml.slice(actionYml.indexOf('  steps:')).split(/^    - name: /m).slice(1);
+    expect(steps[0]).toContain('check-trigger-allowed.js');
+    expect(steps[0]).not.toMatch(/continue-on-error|^\s+if:/m);
+    // always() or failure() would run a step after the check has refused
+    expect(actionYml).not.toMatch(/if:.*(always|failure|cancelled)\(\)/);
+  });
+
   it('should pin claude-code-action to a full commit SHA', () => {
     const uses = actionYml.match(/uses: anthropics\/claude-code-action@(\S+)/);
     expect(uses).not.toBeNull();

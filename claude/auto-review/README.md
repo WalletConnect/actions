@@ -62,6 +62,7 @@ jobs:
         github.event_name == 'issue_comment'
         && github.event.issue.pull_request
         && contains(github.event.comment.body, '@claude review')
+        && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
       )
     permissions:
       contents: read
@@ -174,7 +175,7 @@ on:
 
 ### Manual Triggers
 
-Enable manual reviews by commenting `@claude review` on any PR:
+Enable manual reviews by commenting `@claude review` on any PR. Only accounts with write access and the bots in `allowed_bots` can start one: the action stops for anyone else. Keep the `author_association` condition too: it stops an outsider's comment from starting the job at all. It also ignores comments from bots.
 
 ```yaml
 on:
@@ -186,6 +187,7 @@ jobs:
     if: |
       github.event.issue.pull_request
       && contains(github.event.comment.body, '@claude review')
+      && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
 ```
 
 ### Combined Approach (Recommended)
@@ -206,6 +208,7 @@ jobs:
         github.event_name == 'issue_comment'
         && github.event.issue.pull_request
         && contains(github.event.comment.body, '@claude review')
+        && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
       )
 ```
 
