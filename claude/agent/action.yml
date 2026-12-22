@@ -89,9 +89,9 @@ runs:
           exit 0
         fi
 
-        # Exclude @claude review (handled by auto-review action)
+        # Ignore @claude review: it is not a request for this agent
         if printf '%s' "$BODY" | grep -qi '@claude review'; then
-          echo "::notice::@claude review detected - deferring to auto-review action"
+          echo "::notice::@claude review is not handled by this agent"
           echo "should_run=false" >> $GITHUB_OUTPUT
           exit 0
         fi
