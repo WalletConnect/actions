@@ -5,7 +5,7 @@ Generic `@claude` handler with org defaults and author validation. Wraps [anthro
 ## Features
 
 - **Author validation** - Only allows trusted users (OWNER, MEMBER, COLLABORATOR by default)
-- **Trigger detection** - Detects `@claude` mentions, excludes `@claude review` (handled by auto-review)
+- **Trigger detection** - Detects `@claude` mentions, ignores `@claude review`
 - **Org defaults** - Concise output, conventional commits, conventional branch naming
 - **Tool restrictions** - Optionally limit Claude's available tools
 - **Turn limits** - Prevent runaway API usage
@@ -159,10 +159,6 @@ The action validates triggers before running:
 
 1. **Author check** - `author_association` must be in `allowed_authors`
 2. **Mention check** - Comment/issue must contain `@claude`
-3. **Exclusion check** - `@claude review` is excluded (use auto-review action)
+3. **Exclusion check** - `@claude review` is ignored
 
 If any check fails, the action exits gracefully without error.
-
-## Related Actions
-
-- [`claude/auto-review`](../auto-review/) - Automated PR code review with `@claude review`
