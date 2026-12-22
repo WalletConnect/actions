@@ -7,7 +7,7 @@
  * Outputs JSON: { spawn: boolean, reason: string }
  */
 
-import { ghApi, loadGitHubContext, createLogger } from './lib/github-utils.js';
+import { ghApi, loadGitHubContext, createLogger, sanitizeReason } from './lib/github-utils.js';
 
 const logger = createLogger('should-spawn-license-compliance.js');
 
@@ -118,7 +118,8 @@ export function shouldSpawnLicenseCompliance(files, metadata = {}) {
 
   return {
     spawn: true,
-    reason: `Dependency files changed: ${matched.join(', ')}`,
+    // File names come from the PR, so the reason must be forced onto one line
+    reason: sanitizeReason(`Dependency files changed: ${matched.join(', ')}`),
   };
 }
 
@@ -134,6 +135,7 @@ export function main() {
   const labels = fetchPrLabels(context);
 
   const result = shouldSpawnLicenseCompliance(files, { labels, force });
+  result.reason = sanitizeReason(result.reason);
 
   logger.error(
     `spawn=${result.spawn} reason="${result.reason}"`
@@ -150,7 +152,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   } catch (error) {
     logger.error(`Error: ${error.message}`);
     // Default to not spawning on error
-    process.stdout.write(JSON.stringify({ spawn: false, reason: `Error: ${error.message}` }));
+    process.stdout.write(JSON.stringify({ spawn: false, reason: sanitizeReason(`Error: ${error.message}`) }));
     process.exit(0);
   }
 }

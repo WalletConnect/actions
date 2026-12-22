@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "claude/auto-review/scripts/**"
+      - "claude/auto-review/action.yml"
       - "claude/auto-review/package.json"
       - "claude/auto-review/pnpm-lock.yaml"
       - "claude/auto-review/vitest.config.js"

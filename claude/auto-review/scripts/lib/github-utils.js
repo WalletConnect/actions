@@ -18,6 +18,31 @@ export function createLogger(scriptName) {
   };
 }
 
+/** Longest reason string handed to the workflow. */
+export const MAX_REASON_LENGTH = 500;
+
+/**
+ * Make a reason string safe to hand to the workflow.
+ *
+ * A reason can contain text an outsider controls (PR file names, error
+ * messages). It ends up in a workflow command file, where a line break starts
+ * a new entry, so it must stay on one line: control characters and Unicode
+ * line/paragraph separators become spaces, whitespace is collapsed and the
+ * result is capped at MAX_REASON_LENGTH characters.
+ *
+ * @param {unknown} reason - Raw reason
+ * @returns {string} Single-line reason
+ */
+export function sanitizeReason(reason) {
+  const text = String(reason ?? "")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length > MAX_REASON_LENGTH
+    ? `${text.slice(0, MAX_REASON_LENGTH - 1)}…`
+    : text;
+}
+
 /**
  * Execute GitHub CLI API call
  * @param {string} endpoint - API endpoint path

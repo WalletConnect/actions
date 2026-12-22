@@ -7,7 +7,7 @@
  * Outputs JSON: { spawn: boolean, reason: string }
  */
 
-import { ghApi, loadGitHubContext, createLogger } from './lib/github-utils.js';
+import { ghApi, loadGitHubContext, createLogger, sanitizeReason } from './lib/github-utils.js';
 
 const logger = createLogger('should-spawn-breaking-changes.js');
 
@@ -159,6 +159,7 @@ export function main() {
   const labels = fetchPrLabels(context);
 
   const result = shouldSpawnBreakingChanges(files, { labels, force });
+  result.reason = sanitizeReason(result.reason);
 
   logger.error(`Decision: spawn=${result.spawn}, reason="${result.reason}"`);
   console.log(JSON.stringify(result));
@@ -172,7 +173,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     main();
   } catch (error) {
     logger.error(`Error: ${error.message}`);
-    console.log(JSON.stringify({ spawn: false, reason: `Error: ${error.message}` }));
+    console.log(JSON.stringify({ spawn: false, reason: sanitizeReason(`Error: ${error.message}`) }));
     process.exit(0);
   }
 }

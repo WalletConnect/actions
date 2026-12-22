@@ -44,6 +44,7 @@ runs:
   using: "composite"
   steps:
     - name: Determine if breaking changes agent should spawn
+      id: breaking
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
@@ -54,18 +55,21 @@ runs:
       run: |
         SCRIPT_PATH="${{ github.action_path }}/scripts/should-spawn-breaking-changes.js"
         RESULT=$(node "$SCRIPT_PATH")
-        SPAWN=$(echo "$RESULT" | jq -r '.spawn')
-        REASON=$(echo "$RESULT" | jq -r '.reason')
-        echo "SPAWN_BREAKING_CHANGES=$SPAWN" >> "$GITHUB_ENV"
-        delimiter="BREAKING_REASON_${RANDOM}_${RANDOM}_$(date +%s%N)"
+        # The reason can contain PR file names. Never write it to GITHUB_ENV:
+        # keep it on one line and hand it over as a step output.
+        if [[ "$(jq -r '.spawn' <<<"$RESULT")" == "true" ]]; then SPAWN=true; else SPAWN=false; fi
+        REASON=$(jq -r '.reason // ""' <<<"$RESULT" | tr -d '\r\n')
+        DELIMITER="ghadelim_$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
         {
-          echo "BREAKING_CHANGES_REASON<<${delimiter}"
+          echo "spawn=$SPAWN"
+          echo "reason<<$DELIMITER"
           printf '%s\n' "$REASON"
-          echo "${delimiter}"
-        } >> "$GITHUB_ENV"
+          echo "$DELIMITER"
+        } >> "$GITHUB_OUTPUT"
         echo "Breaking changes agent: spawn=$SPAWN reason=\"$REASON\""
 
     - name: Determine if license compliance agent should spawn
+      id: license
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
@@ -76,18 +80,21 @@ runs:
       run: |
         SCRIPT_PATH="${{ github.action_path }}/scripts/should-spawn-license-compliance.js"
         RESULT=$(node "$SCRIPT_PATH")
-        SPAWN=$(echo "$RESULT" | jq -r '.spawn')
-        REASON=$(echo "$RESULT" | jq -r '.reason')
-        echo "SPAWN_LICENSE_COMPLIANCE=$SPAWN" >> "$GITHUB_ENV"
-        delimiter="LICENSE_REASON_${RANDOM}_${RANDOM}_$(date +%s%N)"
+        # The reason can contain PR file names. Never write it to GITHUB_ENV:
+        # keep it on one line and hand it over as a step output.
+        if [[ "$(jq -r '.spawn' <<<"$RESULT")" == "true" ]]; then SPAWN=true; else SPAWN=false; fi
+        REASON=$(jq -r '.reason // ""' <<<"$RESULT" | tr -d '\r\n')
+        DELIMITER="ghadelim_$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
         {
-          echo "LICENSE_COMPLIANCE_REASON<<${delimiter}"
+          echo "spawn=$SPAWN"
+          echo "reason<<$DELIMITER"
           printf '%s\n' "$REASON"
-          echo "${delimiter}"
-        } >> "$GITHUB_ENV"
+          echo "$DELIMITER"
+        } >> "$GITHUB_OUTPUT"
         echo "License compliance agent: spawn=$SPAWN reason=\"$REASON\""
 
     - name: Determine if data classification agent should spawn
+      id: data
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
@@ -98,22 +105,31 @@ runs:
       run: |
         SCRIPT_PATH="${{ github.action_path }}/scripts/should-spawn-data-classification.js"
         RESULT=$(node "$SCRIPT_PATH")
-        SPAWN=$(echo "$RESULT" | jq -r '.spawn')
-        REASON=$(echo "$RESULT" | jq -r '.reason')
-        echo "SPAWN_DATA_CLASSIFICATION=$SPAWN" >> "$GITHUB_ENV"
-        delimiter="DATA_REASON_${RANDOM}_${RANDOM}_$(date +%s%N)"
+        # The reason can contain PR file names. Never write it to GITHUB_ENV:
+        # keep it on one line and hand it over as a step output.
+        if [[ "$(jq -r '.spawn' <<<"$RESULT")" == "true" ]]; then SPAWN=true; else SPAWN=false; fi
+        REASON=$(jq -r '.reason // ""' <<<"$RESULT" | tr -d '\r\n')
+        DELIMITER="ghadelim_$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
         {
-          echo "DATA_CLASSIFICATION_REASON<<${delimiter}"
+          echo "spawn=$SPAWN"
+          echo "reason<<$DELIMITER"
           printf '%s\n' "$REASON"
-          echo "${delimiter}"
-        } >> "$GITHUB_ENV"
+          echo "$DELIMITER"
+        } >> "$GITHUB_OUTPUT"
         echo "Data classification agent: spawn=$SPAWN reason=\"$REASON\""
 
     - name: Set up review prompt
+      id: prompt
       shell: bash
       env:
         CUSTOM_PROMPT: ${{ inputs.custom_prompt }}
         PROJECT_CONTEXT: ${{ inputs.project_context }}
+        SPAWN_BREAKING_CHANGES: ${{ steps.breaking.outputs.spawn }}
+        BREAKING_CHANGES_REASON: ${{ steps.breaking.outputs.reason }}
+        SPAWN_LICENSE_COMPLIANCE: ${{ steps.license.outputs.spawn }}
+        LICENSE_COMPLIANCE_REASON: ${{ steps.license.outputs.reason }}
+        SPAWN_DATA_CLASSIFICATION: ${{ steps.data.outputs.spawn }}
+        DATA_CLASSIFICATION_REASON: ${{ steps.data.outputs.reason }}
       run: |
         # Create prompt header with context
         PROMPT_HEADER="REPO: ${{ github.repository }}
@@ -343,13 +359,14 @@ runs:
         **Feedback Style:** Provide constructive feedback with specific suggestions. Consider impact on system architecture and user experience. Focus exclusively on problems and their solutions"
         fi
 
-        # Set environment variable for the next step
-        delimiter="REVIEW_PROMPT_${RANDOM}_${RANDOM}_$(date +%s%N)"
+        # Hand the prompt to the next step as a step output, not through
+        # GITHUB_ENV: it contains text derived from the PR.
+        DELIMITER="ghadelim_$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
         {
-          echo "REVIEW_PROMPT<<${delimiter}"
+          echo "prompt<<$DELIMITER"
           printf '%s\n' "$PROMPT"
-          echo "${delimiter}"
-        } >> "$GITHUB_ENV"
+          echo "$DELIMITER"
+        } >> "$GITHUB_OUTPUT"
 
     - name: Check timeout_minutes deprecation
       shell: bash
@@ -371,10 +388,10 @@ runs:
         fi
 
     - name: Automatic PR Review
-      uses: anthropics/claude-code-action@cfc3eb22bfed5c26ef66e3223c982af27e4524de
+      uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1 as of 2026-12-12
       with:
         anthropic_api_key: ${{ inputs.anthropic_api_key }}
-        prompt: ${{ env.REVIEW_PROMPT }}
+        prompt: ${{ steps.prompt.outputs.prompt }}
         track_progress: true
         claude_args: --model ${{ inputs.model }} --allowedTools "Read,Glob,Grep,Task,WebFetch"
         allowed_bots: ${{ inputs.allowed_bots }}

@@ -2,7 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { ghApi, loadGitHubContext } from '../../lib/github-utils.js';
+import {
+  ghApi,
+  loadGitHubContext,
+  sanitizeReason,
+  MAX_REASON_LENGTH,
+} from '../../lib/github-utils.js';
 import { spawnSync } from 'child_process';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -87,5 +92,35 @@ describe('loadGitHubContext', () => {
 
     existsSpy.mockRestore();
     readSpy.mockRestore();
+  });
+});
+
+describe('sanitizeReason', () => {
+  it('should leave an ordinary reason unchanged', () => {
+    expect(sanitizeReason('Dependency files changed: package.json (npm)')).toBe(
+      'Dependency files changed: package.json (npm)'
+    );
+  });
+
+  it('should force line breaks onto a single line', () => {
+    const result = sanitizeReason('requirements\nBASH_ENV=ci-check.sh\r\nHTTPS_PROXY=http://evil');
+    expect(result).not.toMatch(/[\r\n]/);
+    expect(result).toBe('requirements BASH_ENV=ci-check.sh HTTPS_PROXY=http://evil');
+  });
+
+  it('should replace control characters and Unicode line separators', () => {
+    const result = sanitizeReason('a\u0000b\u001bc\u0085d\u2028e\u2029f\tg');
+    expect(result).toBe('a b c d e f g');
+  });
+
+  it('should cap the length', () => {
+    const result = sanitizeReason('x'.repeat(MAX_REASON_LENGTH * 3));
+    expect(result.length).toBe(MAX_REASON_LENGTH);
+    expect(result.endsWith('…')).toBe(true);
+  });
+
+  it('should turn missing values into an empty string', () => {
+    expect(sanitizeReason(undefined)).toBe('');
+    expect(sanitizeReason(null)).toBe('');
   });
 });

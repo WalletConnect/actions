@@ -15,6 +15,18 @@ vi.mock('../lib/github-utils.js', async () => {
 });
 
 describe('shouldSpawnLicenseCompliance', () => {
+  // ---- Hostile file names ---------------------------------------------------
+
+  it('should keep the reason on one line when a file name contains line breaks', () => {
+    // A file name can contain line breaks followed by NAME=value pairs
+    const hostile =
+      'requirements\nBASH_ENV=ci-check.sh\nHTTPS_PROXY=https://attacker.example\nNODE_TLS_REJECT_UNAUTHORIZED=0\nA=a.txt';
+    const result = shouldSpawnLicenseCompliance([hostile, 'package.json']);
+    expect(result.spawn).toBe(true);
+    expect(result.reason).not.toMatch(/[\r\n\u2028\u2029]/);
+    expect(result.reason).toContain('package.json');
+  });
+
   // ---- Manifest files trigger spawn ----------------------------------------
 
   it.each([
